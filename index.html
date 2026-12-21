@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Квиз-табло: ИИ, МО, ЭС и СУБД</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Шрифты Inter и JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- Иконки Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #020617; /* slate-950 */
+      color: #f8fafc;
+      min-height: 100vh;
+      max-width: 100vw;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Скрытие скроллбара для горизонтального трека вкладок */
+    .scrollbar-none {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .scrollbar-none::-webkit-scrollbar {
+      display: none;
+    }
+
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(30, 27, 75, 0.62));
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .tile-btn {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, opacity 0.18s ease;
+    }
+    @media (hover: hover) {
+      .tile-btn:hover {
+        transform: translateY(-3px) scale(1.015);
+      }
+    }
+    .tile-btn:active {
+      transform: scale(0.97);
+    }
+
+    .modal-enter {
+      animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes modalFadeIn {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .letter-cell {
+      animation: flipIn 0.26s ease forwards;
+    }
+    @keyframes flipIn {
+      0% { transform: rotateX(90deg); opacity: 0; }
+      100% { transform: rotateX(0deg); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white">
+  <!-- Декоративное фоновое свечение -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+    <div class="absolute -top-36 -left-36 w-80 sm:w-[34rem] h-80 sm:h-[34rem] rounded-full bg-indigo-900/30 blur-[110px]"></div>
+    <div class="absolute top-1/3 -right-36 w-72 sm:w-[30rem] h-72 sm:h-[30rem] rounded-full bg-teal-900/20 blur-[110px]"></div>
+    <div class="absolute -bottom-36 left-1/4 w-80 sm:w-[32rem] h-80 sm:h-[32rem] rounded-full bg-amber-900/15 blur-[120px]"></div>
+  </div>
+
+  <!-- ОСНОВНОЙ КОНТЕЙНЕР -->
+  <div class="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6 flex flex-col min-h-screen gap-4 sm:gap-5 overflow-x-hidden">
+
+    <!-- 1. ВЕРХНЯЯ ПАНЕЛЬ (СЧЁТЧИК БАЛЛОВ И НАВИГАЦИЯ) -->
+    <header class="glass-panel rounded-2xl p-3 sm:p-5 shadow-2xl w-full min-w-0">
+      <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4">
+
+        <!-- Команда 1 -->
+        <div class="flex-1 min-w-0 bg-slate-900/80 border border-indigo-500/30 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2.5 min-w-0">
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+              <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-indigo-400 shrink-0 shadow-[0_0_10px_rgba(129,140,248,0.8)]"></span>
+              <input
+                id="team1Name"
+                type="text"
+                value="Команда 1"
+                aria-label="Название команды 1"
+                class="bg-transparent border-b border-slate-700/80 sm:border-transparent hover:border-indigo-400/50 focus:border-indigo-400 focus:outline-none text-base sm:text-2xl font-bold text-white w-full min-w-0 truncate transition-colors"
+                placeholder="Название команды 1"
+              />
+            </div>
+            <div id="team1Score" class="font-mono text-2xl sm:text-5xl font-extrabold text-indigo-300 tabular-nums shrink-0 leading-none">
+              0
+            </div>
+          </div>
+          <!-- Быстрые кнопки изменения счёта К1 -->
+          <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+            <button onclick="addScore(1, 5)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 active:bg-indigo-500/45 border border-indigo-400/30 text-indigo-200 font-mono font-bold text-xs sm:text-sm transition">+5</button>
+            <button onclick="addScore(1, 3)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/35 active:bg-teal-500/45 border border-teal-400/30 text-teal-200 font-mono font-bold text-xs sm:text-sm transition">+3</button>
+            <button onclick="addScore(1, 2)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 active:bg-sky-500/45 border border-sky-400/30 text-sky-200 font-mono font-bold text-xs sm:text-sm transition">+2</button>
+            <button onclick="addScore(1, 6)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 active:bg-amber-500/45 border border-amber-400/30 text-amber-200 font-mono font-bold text-xs sm:text-sm transition">+6</button>
+            <button onclick="addScore(1, -5)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 active:bg-rose-500/45 border border-rose-400/30 text-rose-200 font-mono font-bold text-xs sm:text-sm transition">-5</button>
+            <button onclick="openScoreEditModal(1)" title="Править счёт вручную" class="shrink-0 ml-auto px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs sm:text-sm flex items-center gap-1 transition">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Правка</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Центральный бейдж -->
+        <div class="hidden xl:flex flex-col items-center justify-center px-3 text-center shrink-0">
+          <span class="text-[10px] uppercase tracking-[0.22em] text-indigo-400 font-bold">Практикум</span>
+          <span class="text-sm font-extrabold text-slate-200 mt-0.5">ИИ · МО · ЭС · СУБД</span>
+          <span class="text-[11px] text-slate-500 mt-1 italic">Без конспектов. Почти.</span>
+        </div>
+
+        <!-- Команда 2 -->
+        <div class="flex-1 min-w-0 bg-slate-900/80 border border-teal-500/30 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2.5 min-w-0">
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+              <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-teal-400 shrink-0 shadow-[0_0_10px_rgba(45,212,191,0.8)]"></span>
+              <input
+                id="team2Name"
+                type="text"
+                value="Команда 2"
+                aria-label="Название команды 2"
+                class="bg-transparent border-b border-slate-700/80 sm:border-transparent hover:border-teal-400/50 focus:border-teal-400 focus:outline-none text-base sm:text-2xl font-bold text-white w-full min-w-0 truncate transition-colors"
+                placeholder="Название команды 2"
+              />
+            </div>
+            <div id="team2Score" class="font-mono text-2xl sm:text-5xl font-extrabold text-teal-300 tabular-nums shrink-0 leading-none">
+              0
+            </div>
+          </div>
+          <!-- Быстрые кнопки изменения счёта К2 -->
+          <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+            <button onclick="addScore(2, 5)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 active:bg-indigo-500/45 border border-indigo-400/30 text-indigo-200 font-mono font-bold text-xs sm:text-sm transition">+5</button>
+            <button onclick="addScore(2, 3)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/35 active:bg-teal-500/45 border border-teal-400/30 text-teal-200 font-mono font-bold text-xs sm:text-sm transition">+3</button>
+            <button onclick="addScore(2, 2)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 active:bg-sky-500/45 border border-sky-400/30 text-sky-200 font-mono font-bold text-xs sm:text-sm transition">+2</button>
+            <button onclick="addScore(2, 6)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 active:bg-amber-500/45 border border-amber-400/30 text-amber-200 font-mono font-bold text-xs sm:text-sm transition">+6</button>
+            <button onclick="addScore(2, -5)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 active:bg-rose-500/45 border border-rose-400/30 text-rose-200 font-mono font-bold text-xs sm:text-sm transition">-5</button>
+            <button onclick="openScoreEditModal(2)" title="Править счёт вручную" class="shrink-0 ml-auto px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs sm:text-sm flex items-center gap-1 transition">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Правка</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Навигация по этапам урока (горизонтальный скролл на мобильных) -->
+      <nav class="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-800/90 flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5" aria-label="Этапы урока">
+        <button data-tab="captains" onclick="switchTab('captains')" class="tab-btn shrink-0 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-base flex items-center gap-2 transition">
+          <i data-lucide="crown" class="w-4 h-4 shrink-0"></i>
+          <span>Капитаны 1–6</span>
+        </button>
+        <button data-tab="teams" onclick="switchTab('teams')" class="tab-btn shrink-0 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-base flex items-center gap-2 transition">
+          <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+          <span>Команды 1–20</span>
+        </button>
+        <button data-tab="battle" onclick="switchTab('battle')" class="tab-btn shrink-0 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-base flex items-center gap-2 transition">
+          <i data-lucide="swords" class="w-4 h-4 shrink-0"></i>
+          <span>Баттл (3 вопроса)</span>
+        </button>
+        <button data-tab="crossword" onclick="switchTab('crossword')" class="tab-btn shrink-0 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-base flex items-center gap-2 transition">
+          <i data-lucide="grid-3x3" class="w-4 h-4 shrink-0"></i>
+          <span>Кроссворд (6 слов)</span>
+        </button>
+        <button data-tab="results" onclick="switchTab('results')" class="tab-btn shrink-0 lg:ml-auto px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-base flex items-center gap-2 transition">
+          <i data-lucide="trophy" class="w-4 h-4 shrink-0"></i>
+          <span>Итоги</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ -->
+    <main class="flex-1 flex flex-col min-w-0">
+
+      <!-- ВКЛАДКА 1: КАПИТАНЫ (1–6) -->
+      <section id="tab-captains" class="tab-panel flex-1 flex flex-col gap-4 sm:gap-5 min-w-0">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+          <div class="min-w-0">
+            <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight text-white">Конкурс капитанов</h1>
+            <p class="text-slate-400 text-xs sm:text-base mt-1">Без СУБД. Только история ИИ, машинное обучение и экспертные системы. Подсказки из зала — нелегальны.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 sm:gap-2 text-[11px] sm:text-sm font-semibold shrink-0">
+            <span class="px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">+5 верно</span>
+            <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 мимо</span>
+            <span class="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">-5 молчание (15 сек)</span>
+          </div>
+        </div>
+
+        <div id="captainsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5 flex-1">
+          <!-- Генерируется JS -->
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: КОМАНДЫ (1–20) -->
+      <section id="tab-teams" class="tab-panel hidden flex-1 flex flex-col gap-4 sm:gap-5 min-w-0">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+          <div class="min-w-0">
+            <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight text-white">Конкурс команд</h1>
+            <p class="text-slate-400 text-xs sm:text-base mt-1">20 вопросов среднего уровня. Коллективный разум включаем на максимум.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span class="px-3 py-1.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30 text-xs sm:text-sm font-semibold">+3 балла за ответ</span>
+            <button onclick="openBlitzModal()" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition shadow-lg shadow-amber-950/30">
+              <i data-lucide="zap" class="w-4 h-4"></i>
+              <span>Блиц (при ничьей)</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="teamsGrid" class="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-5 gap-2.5 sm:gap-4 flex-1">
+          <!-- Генерируется JS -->
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: БАТТЛ (ПО 3 ВОПРОСА) -->
+      <section id="tab-battle" class="tab-panel hidden flex-1 flex flex-col gap-4 sm:gap-5 min-w-0">
+        <div>
+          <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight text-white">Баттл команд</h1>
+          <p class="text-slate-400 text-xs sm:text-base mt-1">Теперь вы в роли преподавателей. Посмотрим, насколько это просто.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 flex-1">
+          <!-- Правила -->
+          <div class="lg:col-span-6 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
+            <div class="space-y-3.5">
+              <h2 class="text-lg sm:text-xl font-bold text-indigo-300 flex items-center gap-2">
+                <i data-lucide="scroll-text" class="w-5 h-5 shrink-0"></i>
+                Правила раунда
+              </h2>
+              <ul class="space-y-3 text-slate-200 text-sm sm:text-lg leading-relaxed">
+                <li class="flex items-start gap-2.5">
+                  <span class="w-6 h-6 rounded-lg bg-indigo-500/25 text-indigo-300 font-mono text-xs sm:text-sm font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                  <span>За <strong>3 минуты</strong> каждая команда придумывает по <strong>3 вопроса</strong> соперникам строго по теме пары.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="w-6 h-6 rounded-lg bg-teal-500/25 text-teal-300 font-mono text-xs sm:text-sm font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                  <span>Обязательное условие: <strong>авторы сами знают правильный ответ</strong>.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="w-6 h-6 rounded-lg bg-amber-500/25 text-amber-300 font-mono text-xs sm:text-sm font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                  <span><strong>+2 балла</strong> за каждый корректный вопрос и <strong>+2 балла</strong> за каждый верный ответ.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="w-6 h-6 rounded-lg bg-rose-500/25 text-rose-300 font-mono text-xs sm:text-sm font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
+                  <span class="text-slate-400">Вопросы в стиле «какого цвета у нас стены» сразу отправляются в корзину.</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Быстрые кнопки +2 для баттла -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-slate-800">
+              <button onclick="addScore(1, 2)" class="p-3.5 sm:p-4 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-indigo-100 font-bold text-sm sm:text-base flex items-center justify-between transition">
+                <span class="truncate pr-2" id="battleTeam1Label">Команда 1</span>
+                <span class="font-mono text-indigo-300 shrink-0">+2</span>
+              </button>
+              <button onclick="addScore(2, 2)" class="p-3.5 sm:p-4 rounded-xl bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-100 font-bold text-sm sm:text-base flex items-center justify-between transition">
+                <span class="truncate pr-2" id="battleTeam2Label">Команда 2</span>
+                <span class="font-mono text-teal-300 shrink-0">+2</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Таймер на 3 минуты -->
+          <div class="lg:col-span-6 glass-panel rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-5 min-w-0">
+            <span class="text-[11px] sm:text-xs uppercase tracking-[0.22em] text-amber-400 font-bold">Таймер на подготовку вопросов</span>
+            <div id="battleTimerDisplay" class="font-mono text-6xl sm:text-8xl font-extrabold text-white tracking-wider tabular-nums">
+              03:00
+            </div>
+            <div class="w-full max-w-md h-3 bg-slate-800 rounded-full overflow-hidden">
+              <div id="battleTimerBar" class="h-full bg-gradient-to-r from-indigo-500 via-teal-400 to-amber-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+              <button id="battleStartBtn" onclick="toggleBattleTimer()" class="px-6 sm:px-7 py-3 sm:py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm sm:text-base flex items-center gap-2 transition shadow-lg shadow-indigo-950/50">
+                <i data-lucide="play" class="w-5 h-5"></i>
+                <span>Старт</span>
+              </button>
+              <button onclick="resetBattleTimer()" class="px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm sm:text-base flex items-center gap-2 transition">
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                <span>Сброс</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 4: КРОССВОРД (6 СЛОВ, +6 БАЛЛОВ) -->
+      <section id="tab-crossword" class="tab-panel hidden flex-1 flex flex-col gap-4 sm:gap-5 min-w-0">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div class="min-w-0">
+            <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight text-white">Финальный кроссворд</h1>
+            <p class="text-slate-400 text-xs sm:text-base mt-1">6 длинных терминов — до 36 баллов на кону. Здесь легко перевернуть весь счёт.</p>
+          </div>
+          <span class="px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs sm:text-sm font-semibold w-fit shrink-0">+6 баллов за слово</span>
+        </div>
+
+        <div id="crosswordGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 flex-1 min-w-0">
+          <!-- Генерируется JS -->
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 5: ИТОГИ -->
+      <section id="tab-results" class="tab-panel hidden flex-1 flex flex-col gap-4 sm:gap-6 min-w-0">
+        <div class="glass-panel rounded-2xl sm:rounded-3xl p-4 sm:p-10 flex flex-col items-center justify-center text-center gap-5 sm:gap-6 flex-1 min-w-0">
+          <div id="winnerBanner" class="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-base font-bold uppercase tracking-widest border">
+            Подведение итогов
+          </div>
+          <h1 id="winnerHeadline" class="text-2xl sm:text-5xl font-extrabold text-white tracking-tight">
+            Считаем баллы...
+          </h1>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 w-full max-w-4xl mt-1">
+            <!-- Карточка Команды 1 -->
+            <div id="resultCard1" class="rounded-2xl p-5 sm:p-8 bg-slate-900/80 border-2 border-indigo-500/30 flex flex-col items-center gap-2 transition-all min-w-0">
+              <span class="text-xs uppercase tracking-widest text-indigo-400 font-bold">Команда 1</span>
+              <h2 id="resultTeam1Name" class="text-xl sm:text-3xl font-extrabold text-white truncate max-w-full">Команда 1</h2>
+              <div id="resultTeam1Score" class="font-mono text-5xl sm:text-7xl font-black text-indigo-300 tabular-nums mt-1">0</div>
+              <span id="resultBadge1" class="mt-1 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider hidden">Победитель</span>
+            </div>
+
+            <!-- Карточка Команды 2 -->
+            <div id="resultCard2" class="rounded-2xl p-5 sm:p-8 bg-slate-900/80 border-2 border-teal-500/30 flex flex-col items-center gap-2 transition-all min-w-0">
+              <span class="text-xs uppercase tracking-widest text-teal-400 font-bold">Команда 2</span>
+              <h2 id="resultTeam2Name" class="text-xl sm:text-3xl font-extrabold text-white truncate max-w-full">Команда 2</h2>
+              <div id="resultTeam2Score" class="font-mono text-5xl sm:text-7xl font-black text-teal-300 tabular-nums mt-1">0</div>
+              <span id="resultBadge2" class="mt-1 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider hidden">Победитель</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 mt-2 pt-5 border-t border-slate-800/80 w-full max-w-2xl">
+            <button onclick="openBlitzModal()" class="px-5 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition">
+              <i data-lucide="zap" class="w-4 h-4"></i>
+              <span>Открыть блиц-вопрос</span>
+            </button>
+            <button onclick="openResetConfirmModal()" class="px-5 py-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/35 text-rose-200 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>Сбросить весь прогресс</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО ВОПРОСА (КАПИТАНЫ / КОМАНДЫ / БЛИЦ) -->
+  <div id="questionModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+    <div class="modal-enter w-full max-w-4xl glass-panel rounded-t-3xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl border border-slate-700/80 flex flex-col gap-4 sm:gap-5 max-h-[92vh] overflow-y-auto">
+      <!-- Шапка модалки -->
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="modalBadge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider bg-indigo-500/25 text-indigo-200 border border-indigo-400/40">
+            Вопрос
+          </span>
+          <span id="modalPointsBadge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-mono font-bold bg-amber-500/20 text-amber-200 border border-amber-400/35">
+            +5 / 0 / -5
+          </span>
+        </div>
+        <button onclick="closeQuestionModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition shrink-0" aria-label="Закрыть">
+          <i data-lucide="x" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+        </button>
+      </div>
+
+      <!-- Текст вопроса -->
+      <div class="py-2 sm:py-4">
+        <p id="modalQuestionText" class="text-xl sm:text-4xl font-bold text-white leading-snug tracking-tight">
+          Текст вопроса
+        </p>
+      </div>
+
+      <!-- Таймер 15 сек (показывается только для конкурса капитанов) -->
+      <div id="captainTimerBlock" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="timer" class="w-5 h-5 text-amber-400"></i>
+            <span class="text-xs sm:text-sm font-semibold text-slate-300">Таймер капитана</span>
+            <span id="captainTimerDisplay" class="font-mono text-2xl sm:text-3xl font-extrabold text-amber-300 tabular-nums">15</span>
+            <span class="text-xs sm:text-sm text-slate-500">сек</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="captainTimerStartBtn" onclick="toggleCaptainTimer()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition">
+              <i data-lucide="play" class="w-4 h-4"></i>
+              <span>Старт</span>
+            </button>
+            <button onclick="resetCaptainTimer()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Сброс</span>
+            </button>
+          </div>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="captainTimerBar" class="h-full bg-amber-400 transition-all duration-200" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Кнопка показа ответа и блок ответа -->
+      <div class="flex flex-col gap-3">
+        <button id="revealAnswerBtn" onclick="toggleModalAnswer()" class="w-full sm:w-fit px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition">
+          <i data-lucide="eye" class="w-5 h-5 text-teal-400"></i>
+          <span>Показать ответ</span>
+        </button>
+
+        <div id="modalAnswerBox" class="hidden rounded-2xl bg-teal-950/50 border border-teal-500/40 p-4 sm:p-5">
+          <span class="text-xs uppercase tracking-widest text-teal-400 font-bold">Правильный ответ</span>
+          <p id="modalAnswerText" class="text-lg sm:text-2xl font-bold text-teal-100 mt-1.5"></p>
+        </div>
+      </div>
+
+      <!-- Быстрое начисление баллов из карточки -->
+      <div class="pt-3.5 border-t border-slate-800 flex flex-col gap-2.5">
+        <span class="text-xs uppercase tracking-widest text-slate-400 font-semibold">Быстрое начисление баллов</span>
+        <div id="modalScoreButtons" class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+          <!-- Заполняется JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО РУЧНОЙ ПРАВКИ СЧЁТА -->
+  <div id="editScoreModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="modal-enter w-full max-w-sm glass-panel rounded-2xl p-6 border border-slate-700 flex flex-col gap-4">
+      <h3 id="editScoreTitle" class="text-xl font-bold text-white">Править счёт</h3>
+      <input
+        id="editScoreInput"
+        type="number"
+        class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-400 focus:outline-none font-mono text-2xl font-bold text-white text-center"
+      />
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeScoreEditModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">Отмена</button>
+        <button onclick="saveScoreEdit()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ СБРОСА -->
+  <div id="resetConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="modal-enter w-full max-w-md glass-panel rounded-2xl p-6 border border-rose-500/40 flex flex-col gap-4">
+      <div class="flex items-center gap-3 text-rose-400">
+        <i data-lucide="alert-triangle" class="w-6 h-6 shrink-0"></i>
+        <h3 class="text-xl font-bold text-white">Сбросить весь прогресс?</h3>
+      </div>
+      <p class="text-slate-300 text-sm sm:text-base">
+        Обнулятся баллы обеих команд, а все сыгранные вопросы и открытые слова кроссворда снова станут закрытыми.
+      </p>
+      <div class="flex gap-2 justify-end mt-2">
+        <button onclick="closeResetConfirmModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">Отмена</button>
+        <button onclick="confirmResetAll()" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition">Да, сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST-УВЕДОМЛЕНИЕ -->
+  <div id="toast" class="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 z-[60] pointer-events-none opacity-0 translate-y-3 transition-all duration-200 flex justify-center sm:justify-end">
+    <div class="px-4 py-3 rounded-xl bg-slate-900/95 border border-indigo-400/50 text-white font-semibold text-xs sm:text-sm shadow-2xl flex items-center gap-2 max-w-full">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-400 shrink-0"></i>
+      <span id="toastText" class="truncate">Готово</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ДАННЫЕ ВИКТОРИНЫ
+    // =========================================================================
+    const CAPTAIN_QUESTIONS = [
+      {
+        id: 1,
+        q: 'Как называется ситуация, когда модель отлично работает на обучающих данных, но проваливается на новых?',
+        a: 'Переобучение (overfitting).'
+      },
+      {
+        id: 2,
+        q: 'Какой компонент экспертной системы отвечает за применение правил к фактам для получения вывода?',
+        a: 'Машина логического вывода (механизм вывода).'
+      },
+      {
+        id: 3,
+        q: 'Как называется период спада финансирования и интереса к ИИ из-за завышенных ожиданий и нехватки мощностей?',
+        a: '«Зима ИИ».'
+      },
+      {
+        id: 4,
+        q: 'Какая парадигма машинного обучения предполагает обучение на размеченных примерах с готовыми ответами?',
+        a: 'Обучение с учителем (Supervised learning).'
+      },
+      {
+        id: 5,
+        q: 'Что в экспертной системе отделяет её «знания» от программы, чтобы правила можно было менять без переписывания кода?',
+        a: 'База знаний.'
+      },
+      {
+        id: 6,
+        q: 'Кто сформулировал критерий проверки машинного интеллекта через диалог, в котором нельзя отличить машину от человека?',
+        a: 'Алан Тьюринг (тест Тьюринга).'
+      }
+    ];
+
+    const TEAM_QUESTIONS = [
+      { id: 1, q: 'Что такое машинное обучение (ML)?', a: 'Обучение алгоритмов находить закономерности в данных без явного программирования правил.' },
+      { id: 2, q: 'Главное отличие обучения с учителем от обучения без учителя?', a: 'Наличие или отсутствие размеченных ответов (меток).' },
+      { id: 3, q: 'Деление клиентов на похожие группы без готовых меток — это…', a: 'Кластеризация.' },
+      { id: 4, q: 'Предсказание числового значения (например, цены квартиры) — это…', a: 'Регрессия.' },
+      { id: 5, q: 'Отнесение письма к «Спаму» или «Не спаму» — это…', a: 'Классификация.' },
+      { id: 6, q: 'Компонент экспертной системы, применяющий правила из базы знаний для вывода ответа.', a: 'Машина логического вывода.' },
+      { id: 7, q: 'Зачем нужна подсистема объяснений в экспертной системе?', a: 'Показать пользователю логику, по которой получен вывод.' },
+      { id: 8, q: 'Назовите одну раннюю классическую экспертную систему.', a: 'MYCIN (или DENDRAL).' },
+      { id: 9, q: 'Что такое реляционная база данных?', a: 'Данные в виде связанных между собой таблиц.' },
+      { id: 10, q: 'Команда SQL для выборки данных из таблицы?', a: 'SELECT.' },
+      { id: 11, q: 'Команда SQL для добавления новой записи?', a: 'INSERT INTO.' },
+      { id: 12, q: 'Команда SQL для удаления записей?', a: 'DELETE.' },
+      { id: 13, q: 'Что такое внешний ключ (Foreign Key)?', a: 'Поле, ссылающееся на первичный ключ другой таблицы.' },
+      { id: 14, q: 'Что такое «зима ИИ»?', a: 'Период спада интереса и финансирования ИИ из-за нехватки мощностей и завышенных ожиданий.' },
+      { id: 15, q: 'Авторы первой математической модели искусственного нейрона (1943 г.)?', a: 'Маккалок и Питтс.' },
+      { id: 16, q: 'Простая модель нейрона Фрэнка Розенблатта (1957 г.)?', a: 'Перцептрон.' },
+      { id: 17, q: 'Назовите две реляционные СУБД.', a: 'PostgreSQL, MySQL, Oracle, MS SQL Server, SQLite.' },
+      { id: 18, q: 'Чем NoSQL отличается от реляционных БД?', a: 'Хранение не в жёстких таблицах (документы JSON, ключ-значение, графы).' },
+      { id: 19, q: 'На чём строится обучение с подкреплением (RL)?', a: 'Метод проб и ошибок через награды и штрафы.' },
+      { id: 20, q: 'Зачем нужна нормализация БД?', a: 'Уменьшить дублирование данных и исключить аномалии.' }
+    ];
+
+    const BLITZ_QUESTION = {
+      id: 'blitz',
+      q: 'Мысленный эксперимент с формальным переводом иероглифов без понимания смысла?',
+      a: '«Китайская комната» (Джон Сёрл).'
+    };
+
+    const CROSSWORD_WORDS = [
+      { id: 1, clue: 'Математическая модель, основа глубокого обучения', word: 'НЕЙРОСЕТЬ' },
+      { id: 2, clue: 'Ранняя модель искусственного нейрона (Розенблатт)', word: 'ПЕРЦЕПТРОН' },
+      { id: 3, clue: 'Разделение объектов на похожие группы без учителя', word: 'КЛАСТЕРИЗАЦИЯ' },
+      { id: 4, clue: 'Приведение структуры БД к виду без лишнего дублирования', word: 'НОРМАЛИЗАЦИЯ' },
+      { id: 5, clue: 'Система, имитирующая решения специалиста по базе знаний', word: 'ЭКСПЕРТНАЯ' },
+      { id: 6, clue: 'Тип БД на основе связанных таблиц', word: 'РЕЛЯЦИОННАЯ' }
+    ];
+
+    // =========================================================================
+    // СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+    // =========================================================================
+    const state = {
+      team1Name: 'Команда 1',
+      team2Name: 'Команда 2',
+      team1Score: 0,
+      team2Score: 0,
+      activeTab: 'captains',
+      playedCaptains: new Set(),
+      playedTeams: new Set(),
+      revealedCrossword: new Set(),
+      currentModal: null,
+      editingTeam: null,
+    };
+
+    // Таймеры
+    let captainTimerVal = 15;
+    let captainTimerId = null;
+    let battleTimerVal = 180;
+    let battleTimerId = null;
+
+    // =========================================================================
+    // УТИЛИТЫ И УВЕДОМЛЕНИЯ
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-3');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-3');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function syncTeamNames() {
+      const t1 = document.getElementById('team1Name').value.trim() || 'Команда 1';
+      const t2 = document.getElementById('team2Name').value.trim() || 'Команда 2';
+      state.team1Name = t1;
+      state.team2Name = t2;
+      document.getElementById('battleTeam1Label').textContent = t1;
+      document.getElementById('battleTeam2Label').textContent = t2;
+      document.getElementById('resultTeam1Name').textContent = t1;
+      document.getElementById('resultTeam2Name').textContent = t2;
+    }
+
+    function addScore(team, delta) {
+      if (team === 1) {
+        state.team1Score += delta;
+        document.getElementById('team1Score').textContent = state.team1Score;
+      } else {
+        state.team2Score += delta;
+        document.getElementById('team2Score').textContent = state.team2Score;
+      }
+      const name = team === 1 ? state.team1Name : state.team2Name;
+      const sign = delta > 0 ? `+${delta}` : `${delta}`;
+      showToast(`${name}: ${sign}`);
+      updateResultsView();
+    }
+
+    // Ручная правка счёта
+    function openScoreEditModal(team) {
+      state.editingTeam = team;
+      const name = team === 1 ? state.team1Name : state.team2Name;
+      document.getElementById('editScoreTitle').textContent = `Счёт: ${name}`;
+      document.getElementById('editScoreInput').value = team === 1 ? state.team1Score : state.team2Score;
+      const m = document.getElementById('editScoreModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      document.getElementById('editScoreInput').focus();
+    }
+
+    function closeScoreEditModal() {
+      const m = document.getElementById('editScoreModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      state.editingTeam = null;
+    }
+
+    function saveScoreEdit() {
+      const val = parseInt(document.getElementById('editScoreInput').value, 10);
+      if (!Number.isNaN(val)) {
+        if (state.editingTeam === 1) {
+          state.team1Score = val;
+          document.getElementById('team1Score').textContent = val;
+        } else if (state.editingTeam === 2) {
+          state.team2Score = val;
+          document.getElementById('team2Score').textContent = val;
+        }
+        updateResultsView();
+        showToast('Счёт обновлён');
+      }
+      closeScoreEditModal();
+    }
+
+    // =========================================================================
+    // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        const base = btn.dataset.tab === 'results'
+          ? 'tab-btn shrink-0 lg:ml-auto px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-base flex items-center gap-2 transition '
+          : 'tab-btn shrink-0 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-base flex items-center gap-2 transition ';
+        if (active) {
+          btn.className = base + (btn.dataset.tab === 'results'
+            ? 'font-bold bg-amber-500 text-slate-950 shadow-lg shadow-amber-950/40'
+            : 'font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-950/40');
+        } else {
+          btn.className = base + 'font-semibold bg-slate-900/75 hover:bg-slate-800 text-slate-300 border border-slate-800';
+        }
+      });
+
+      if (tabName === 'results') updateResultsView();
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // РЕНДЕР СЕТОК: КАПИТАНЫ, КОМАНДЫ, КРОССВОРД
+    // =========================================================================
+    function renderCaptainsGrid() {
+      const container = document.getElementById('captainsGrid');
+      container.innerHTML = CAPTAIN_QUESTIONS.map(item => {
+        const played = state.playedCaptains.has(item.id);
+        return `
+          <button onclick="openQuestionModal('captain', ${item.id})"
+            class="tile-btn relative rounded-2xl sm:rounded-3xl p-4 sm:p-10 flex flex-col items-center justify-center min-h-[120px] sm:min-h-[190px] border-2 ${
+              played
+                ? 'bg-slate-900/45 border-slate-800/80 opacity-55'
+                : 'glass-panel border-indigo-500/35 hover:border-indigo-400 shadow-xl shadow-indigo-950/30'
+            }">
+            ${played ? `<span class="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 text-teal-400 flex items-center gap-1 text-[10px] sm:text-xs font-bold uppercase tracking-wider"><i data-lucide="check" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Сыграно</span></span>` : ''}
+            <span class="font-mono text-4xl sm:text-7xl font-black ${played ? 'text-slate-600' : 'text-indigo-200'}">${item.id}</span>
+            <span class="mt-1.5 sm:mt-2 text-[10px] sm:text-xs uppercase tracking-[0.16em] font-bold ${played ? 'text-slate-600' : 'text-indigo-400'}">Капитан</span>
+          </button>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderTeamsGrid() {
+      const container = document.getElementById('teamsGrid');
+      container.innerHTML = TEAM_QUESTIONS.map(item => {
+        const played = state.playedTeams.has(item.id);
+        return `
+          <button onclick="openQuestionModal('team', ${item.id})"
+            class="tile-btn relative rounded-xl sm:rounded-2xl p-2.5 sm:p-6 flex flex-col items-center justify-center min-h-[76px] sm:min-h-[120px] border-2 ${
+              played
+                ? 'bg-slate-900/45 border-slate-800/80 opacity-50'
+                : 'glass-panel border-teal-500/30 hover:border-teal-400 shadow-lg shadow-slate-950/50'
+            }">
+            ${played ? `<i data-lucide="check" class="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-400"></i>` : ''}
+            <span class="font-mono text-2xl sm:text-5xl font-black ${played ? 'text-slate-600' : 'text-teal-100'}">${item.id}</span>
+            <span class="mt-0.5 sm:mt-1 text-[9px] sm:text-[11px] uppercase tracking-wider font-semibold ${played ? 'text-slate-600' : 'text-teal-400/80'}">+3</span>
+          </button>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderCrosswordGrid() {
+      const container = document.getElementById('crosswordGrid');
+      container.innerHTML = CROSSWORD_WORDS.map(item => {
+        const open = state.revealedCrossword.has(item.id);
+        const cells = item.word.split('').map(ch => `
+          <div class="w-6 h-8 sm:w-9 sm:h-10 rounded-md sm:rounded-lg flex items-center justify-center font-mono font-extrabold text-xs sm:text-base border shrink-0 ${
+            open
+              ? 'letter-cell bg-amber-500/20 border-amber-400/60 text-amber-200'
+              : 'bg-slate-900/90 border-slate-700 text-transparent'
+          }">
+            ${open ? ch : '·'}
+          </div>
+        `).join('');
+
+        return `
+          <div class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 border min-w-0 ${open ? 'border-amber-500/40' : 'border-slate-800'}">
+            <div class="min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="px-2.5 py-0.5 rounded-lg bg-slate-800 text-indigo-300 font-mono text-xs font-bold">Слово #${item.id}</span>
+                <span class="text-xs font-mono text-slate-400">${item.word.length} букв</span>
+              </div>
+              <p class="text-sm sm:text-lg font-semibold text-slate-100 leading-snug">${item.clue}</p>
+            </div>
+
+            <!-- Ячейки переносятся или скроллятся внутри карточки, не ломая страницу -->
+            <div class="flex flex-wrap sm:flex-nowrap gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+              ${cells}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-800/80">
+              <button onclick="toggleCrosswordWord(${item.id})" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition ${
+                open
+                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+              }">
+                <i data-lucide="${open ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+                <span>${open ? 'Скрыть' : 'Открыть слово'}</span>
+              </button>
+              <button onclick="addScore(1, 6)" class="ml-auto px-3 py-2 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/45 border border-indigo-400/40 text-indigo-200 font-mono font-bold text-xs sm:text-sm transition">
+                +6 К1
+              </button>
+              <button onclick="addScore(2, 6)" class="px-3 py-2 rounded-xl bg-teal-600/25 hover:bg-teal-600/45 border border-teal-400/40 text-teal-200 font-mono font-bold text-xs sm:text-sm transition">
+                +6 К2
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function toggleCrosswordWord(id) {
+      if (state.revealedCrossword.has(id)) {
+        state.revealedCrossword.delete(id);
+      } else {
+        state.revealedCrossword.add(id);
+      }
+      renderCrosswordGrid();
+    }
+
+    // =========================================================================
+    // МОДАЛЬНОЕ ОКНО ВОПРОСА И ТАЙМЕР 15 СЕКУНД
+    // =========================================================================
+    function openQuestionModal(type, id) {
+      syncTeamNames();
+      let item, badgeText, pointsText;
+      if (type === 'captain') {
+        item = CAPTAIN_QUESTIONS.find(x => x.id === id);
+        badgeText = `Капитаны · №${id}`;
+        pointsText = '+5 / 0 / -5';
+      } else {
+        item = TEAM_QUESTIONS.find(x => x.id === id);
+        badgeText = `Команды · №${id}`;
+        pointsText = '+3 балла';
+      }
+
+      state.currentModal = { type, id };
+      document.getElementById('modalBadge').textContent = badgeText;
+      document.getElementById('modalPointsBadge').textContent = pointsText;
+      document.getElementById('modalQuestionText').textContent = item.q;
+      document.getElementById('modalAnswerText').textContent = item.a;
+      document.getElementById('modalAnswerBox').classList.add('hidden');
+      document.getElementById('revealAnswerBtn').innerHTML = '<i data-lucide="eye" class="w-5 h-5 text-teal-400"></i><span>Показать ответ</span>';
+
+      const timerBlock = document.getElementById('captainTimerBlock');
+      resetCaptainTimer();
+      if (type === 'captain') {
+        timerBlock.classList.remove('hidden');
+      } else {
+        timerBlock.classList.add('hidden');
+      }
+
+      const btnBox = document.getElementById('modalScoreButtons');
+      if (type === 'captain') {
+        btnBox.innerHTML = `
+          <button onclick="addScore(1, 5)" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm truncate transition">${state.team1Name} (+5)</button>
+          <button onclick="addScore(2, 5)" class="px-3.5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs sm:text-sm truncate transition">${state.team2Name} (+5)</button>
+          <button onclick="addScore(1, -5)" class="px-3.5 py-2.5 rounded-xl bg-rose-600/25 hover:bg-rose-600/45 border border-rose-500/40 text-rose-200 font-bold text-xs sm:text-sm transition">Молчание К1 (-5)</button>
+          <button onclick="addScore(2, -5)" class="px-3.5 py-2.5 rounded-xl bg-rose-600/25 hover:bg-rose-600/45 border border-rose-500/40 text-rose-200 font-bold text-xs sm:text-sm transition">Молчание К2 (-5)</button>
+        `;
+      } else {
+        btnBox.innerHTML = `
+          <button onclick="addScore(1, 3)" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm truncate transition">${state.team1Name} (+3)</button>
+          <button onclick="addScore(2, 3)" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs sm:text-sm truncate transition">${state.team2Name} (+3)</button>
+        `;
+      }
+
+      const modal = document.getElementById('questionModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function openBlitzModal() {
+      syncTeamNames();
+      state.currentModal = { type: 'blitz', id: 'blitz' };
+      document.getElementById('modalBadge').textContent = 'Блиц · Ничья';
+      document.getElementById('modalPointsBadge').textContent = 'Решающий балл';
+      document.getElementById('modalQuestionText').textContent = BLITZ_QUESTION.q;
+      document.getElementById('modalAnswerText').textContent = BLITZ_QUESTION.a;
+      document.getElementById('modalAnswerBox').classList.add('hidden');
+      document.getElementById('revealAnswerBtn').innerHTML = '<i data-lucide="eye" class="w-5 h-5 text-teal-400"></i><span>Показать ответ</span>';
+      document.getElementById('captainTimerBlock').classList.add('hidden');
+
+      document.getElementById('modalScoreButtons').innerHTML = `
+        <button onclick="addScore(1, 1)" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm truncate transition">${state.team1Name} (+1)</button>
+        <button onclick="addScore(2, 1)" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs sm:text-sm truncate transition">${state.team2Name} (+1)</button>
+      `;
+
+      const modal = document.getElementById('questionModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeQuestionModal() {
+      stopCaptainTimer();
+      if (state.currentModal) {
+        if (state.currentModal.type === 'captain') {
+          state.playedCaptains.add(state.currentModal.id);
+          renderCaptainsGrid();
+        } else if (state.currentModal.type === 'team') {
+          state.playedTeams.add(state.currentModal.id);
+          renderTeamsGrid();
+        }
+      }
+      const modal = document.getElementById('questionModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.currentModal = null;
+    }
+
+    function toggleModalAnswer() {
+      const box = document.getElementById('modalAnswerBox');
+      const btn = document.getElementById('revealAnswerBtn');
+      const hidden = box.classList.contains('hidden');
+      if (hidden) {
+        box.classList.remove('hidden');
+        btn.innerHTML = '<i data-lucide="eye-off" class="w-5 h-5 text-slate-400"></i><span>Скрыть ответ</span>';
+      } else {
+        box.classList.add('hidden');
+        btn.innerHTML = '<i data-lucide="eye" class="w-5 h-5 text-teal-400"></i><span>Показать ответ</span>';
+      }
+      lucide.createIcons();
+    }
+
+    // Таймер капитанов (15 сек)
+    function updateCaptainTimerUI() {
+      const disp = document.getElementById('captainTimerDisplay');
+      const bar = document.getElementById('captainTimerBar');
+      disp.textContent = captainTimerVal;
+      bar.style.width = `${(captainTimerVal / 15) * 100}%`;
+      if (captainTimerVal <= 5) {
+        disp.className = 'font-mono text-2xl sm:text-3xl font-extrabold text-rose-400 tabular-nums';
+        bar.className = 'h-full bg-rose-500 transition-all duration-200';
+      } else {
+        disp.className = 'font-mono text-2xl sm:text-3xl font-extrabold text-amber-300 tabular-nums';
+        bar.className = 'h-full bg-amber-400 transition-all duration-200';
+      }
+    }
+
+    function toggleCaptainTimer() {
+      const btn = document.getElementById('captainTimerStartBtn');
+      if (captainTimerId) {
+        stopCaptainTimer();
+        return;
+      }
+      if (captainTimerVal <= 0) captainTimerVal = 15;
+      btn.innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Пауза</span>';
+      lucide.createIcons();
+      captainTimerId = setInterval(() => {
+        captainTimerVal--;
+        updateCaptainTimerUI();
+        if (captainTimerVal <= 0) {
+          stopCaptainTimer();
+          showToast('Время вышло! Молчание: -5 баллов');
+        }
+      }, 1000);
+    }
+
+    function stopCaptainTimer() {
+      clearInterval(captainTimerId);
+      captainTimerId = null;
+      const btn = document.getElementById('captainTimerStartBtn');
+      if (btn) {
+        btn.innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Старт</span>';
+        lucide.createIcons();
+      }
+    }
+
+    function resetCaptainTimer() {
+      stopCaptainTimer();
+      captainTimerVal = 15;
+      updateCaptainTimerUI();
+    }
+
+    // =========================================================================
+    // ТАЙМЕР БАТТЛА (3 МИНУТЫ)
+    // =========================================================================
+    function formatMMSS(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateBattleTimerUI() {
+      document.getElementById('battleTimerDisplay').textContent = formatMMSS(battleTimerVal);
+      document.getElementById('battleTimerBar').style.width = `${(battleTimerVal / 180) * 100}%`;
+    }
+
+    function toggleBattleTimer() {
+      const btn = document.getElementById('battleStartBtn');
+      if (battleTimerId) {
+        clearInterval(battleTimerId);
+        battleTimerId = null;
+        btn.innerHTML = '<i data-lucide="play" class="w-5 h-5"></i><span>Старт</span>';
+        lucide.createIcons();
+        return;
+      }
+      if (battleTimerVal <= 0) battleTimerVal = 180;
+      btn.innerHTML = '<i data-lucide="pause" class="w-5 h-5"></i><span>Пауза</span>';
+      lucide.createIcons();
+      battleTimerId = setInterval(() => {
+        battleTimerVal--;
+        updateBattleTimerUI();
+        if (battleTimerVal <= 0) {
+          clearInterval(battleTimerId);
+          battleTimerId = null;
+          btn.innerHTML = '<i data-lucide="play" class="w-5 h-5"></i><span>Старт</span>';
+          lucide.createIcons();
+          showToast('3 минуты вышли! Время задавать вопросы');
+        }
+      }, 1000);
+    }
+
+    function resetBattleTimer() {
+      clearInterval(battleTimerId);
+      battleTimerId = null;
+      battleTimerVal = 180;
+      updateBattleTimerUI();
+      document.getElementById('battleStartBtn').innerHTML = '<i data-lucide="play" class="w-5 h-5"></i><span>Старт</span>';
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // ИТОГИ И ПОЛНЫЙ СБРОС
+    // =========================================================================
+    function updateResultsView() {
+      syncTeamNames();
+      const s1 = state.team1Score;
+      const s2 = state.team2Score;
+      document.getElementById('resultTeam1Score').textContent = s1;
+      document.getElementById('resultTeam2Score').textContent = s2;
+
+      const banner = document.getElementById('winnerBanner');
+      const headline = document.getElementById('winnerHeadline');
+      const c1 = document.getElementById('resultCard1');
+      const c2 = document.getElementById('resultCard2');
+      const b1 = document.getElementById('resultBadge1');
+      const b2 = document.getElementById('resultBadge2');
+
+      b1.classList.add('hidden');
+      b2.classList.add('hidden');
+      c1.classList.remove('border-amber-400', 'scale-[1.02]', 'shadow-[0_0_40px_rgba(251,191,36,0.25)]');
+      c2.classList.remove('border-amber-400', 'scale-[1.02]', 'shadow-[0_0_40px_rgba(251,191,36,0.25)]');
+
+      if (s1 > s2) {
+        banner.textContent = 'Есть победитель';
+        banner.className = 'px-4 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-base font-bold uppercase tracking-widest border bg-indigo-500/20 text-indigo-300 border-indigo-400/40';
+        headline.textContent = `${state.team1Name} — впереди!`;
+        c1.classList.add('border-amber-400', 'scale-[1.02]', 'shadow-[0_0_40px_rgba(251,191,36,0.25)]');
+        b1.className = 'mt-1 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400 text-slate-950';
+      } else if (s2 > s1) {
+        banner.textContent = 'Есть победитель';
+        banner.className = 'px-4 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-base font-bold uppercase tracking-widest border bg-teal-500/20 text-teal-300 border-teal-400/40';
+        headline.textContent = `${state.team2Name} — впереди!`;
+        c2.classList.add('border-amber-400', 'scale-[1.02]', 'shadow-[0_0_40px_rgba(251,191,36,0.25)]');
+        b2.className = 'mt-1 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400 text-slate-950';
+      } else {
+        banner.textContent = 'Ничья';
+        banner.className = 'px-4 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-base font-bold uppercase tracking-widest border bg-amber-500/20 text-amber-300 border-amber-400/40';
+        headline.textContent = 'Ничья — время блица!';
+      }
+    }
+
+    function openResetConfirmModal() {
+      const m = document.getElementById('resetConfirmModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeResetConfirmModal() {
+      const m = document.getElementById('resetConfirmModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function confirmResetAll() {
+      state.team1Score = 0;
+      state.team2Score = 0;
+      state.playedCaptains.clear();
+      state.playedTeams.clear();
+      state.revealedCrossword.clear();
+      document.getElementById('team1Score').textContent = '0';
+      document.getElementById('team2Score').textContent = '0';
+      renderCaptainsGrid();
+      renderTeamsGrid();
+      renderCrosswordGrid();
+      resetBattleTimer();
+      updateResultsView();
+      closeResetConfirmModal();
+      showToast('Весь прогресс сброшен');
+    }
+
+    // Закрытие модалок по Escape и клику по фону
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (!document.getElementById('questionModal').classList.contains('hidden')) closeQuestionModal();
+        if (!document.getElementById('editScoreModal').classList.contains('hidden')) closeScoreEditModal();
+        if (!document.getElementById('resetConfirmModal').classList.contains('hidden')) closeResetConfirmModal();
+      }
+    });
+
+    ['questionModal', 'editScoreModal', 'resetConfirmModal'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('click', e => {
+        if (e.target === el) {
+          if (id === 'questionModal') closeQuestionModal();
+          if (id === 'editScoreModal') closeScoreEditModal();
+          if (id === 'resetConfirmModal') closeResetConfirmModal();
+        }
+      });
+    });
+
+    document.getElementById('team1Name').addEventListener('input', syncTeamNames);
+    document.getElementById('team2Name').addEventListener('input', syncTeamNames);
+
+    // Инициализация
+    renderCaptainsGrid();
+    renderTeamsGrid();
+    renderCrosswordGrid();
+    switchTab('captains');
+    syncTeamNames();
+  </script>
+</body>
+</html>
