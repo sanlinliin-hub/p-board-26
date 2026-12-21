@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>История ИИ — Интерактивное табло</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background: radial-gradient(circle at top left, #172033, #0b0f19 60%);
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .tab-active {
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      color: white;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+    }
+    .btn-used {
+      opacity: 0.32;
+      filter: grayscale(1);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased p-4 md:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+
+    <!-- ШАПКА И СЧЕТ КОМАНД -->
+    <header class="glass rounded-2xl p-4 md:p-5 flex flex-col lg:flex-row gap-4 items-center justify-between">
+      <div class="flex items-center gap-3 w-full lg:w-auto">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0">
+          <i data-lucide="cpu" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-lg md:text-xl font-extrabold tracking-tight leading-tight">История искусственного интеллекта</h1>
+          <p class="text-xs text-slate-400">Интерактивная игра • Амина, Хадя, Фатима</p>
+        </div>
+      </div>
+
+      <!-- СЧЕТЧИКИ КОМАНД -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto lg:min-w-[540px]">
+        <!-- Команда 1 -->
+        <div class="flex items-center justify-between gap-3 bg-slate-900/70 border border-blue-500/30 rounded-xl px-3.5 py-2.5">
+          <div class="min-w-0 flex-1">
+            <select id="team1Select" onchange="syncTeamNames()" class="bg-transparent text-sm font-bold text-blue-300 outline-none w-full truncate cursor-pointer">
+              <option value="НЕЙРО-ТИТАНЫ" class="bg-slate-900">НЕЙРО-ТИТАНЫ</option>
+              <option value="КИБЕР-РАЗУМ" class="bg-slate-900">КИБЕР-РАЗУМ</option>
+              <option value="ДЕТИ ТЬЮРИНГА" class="bg-slate-900">ДЕТИ ТЬЮРИНГА</option>
+              <option value="ГЛУБОКИЙ СЛОЙ" class="bg-slate-900">ГЛУБОКИЙ СЛОЙ</option>
+              <option value="АЛГОРИТМ УСПЕХА" class="bg-slate-900">АЛГОРИТМ УСПЕХА</option>
+              <option value="КВАНТ ИИ" class="bg-slate-900">КВАНТ ИИ</option>
+            </select>
+            <div class="flex items-center gap-1 mt-1">
+              <button onclick="addScore(1, -1)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-red-500/30 text-slate-300 transition">-1</button>
+              <button onclick="addScore(1, 1)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-emerald-500/30 text-slate-300 transition">+1</button>
+              <button onclick="addScore(1, 4)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-blue-500/30 text-blue-200 transition">+4</button>
+              <button onclick="addScore(1, 5)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-indigo-500/30 text-indigo-200 transition">+5</button>
+              <button onclick="addScore(1, 7)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-purple-500/30 text-purple-200 transition">+7</button>
+            </div>
+          </div>
+          <div id="score1" class="font-mono text-3xl font-bold text-white tabular-nums min-w-[3ch] text-right">0</div>
+        </div>
+
+        <!-- Команда 2 -->
+        <div class="flex items-center justify-between gap-3 bg-slate-900/70 border border-rose-500/30 rounded-xl px-3.5 py-2.5">
+          <div class="min-w-0 flex-1">
+            <select id="team2Select" onchange="syncTeamNames()" class="bg-transparent text-sm font-bold text-rose-300 outline-none w-full truncate cursor-pointer">
+              <option value="КИБЕР-РАЗУМ" selected class="bg-slate-900">КИБЕР-РАЗУМ</option>
+              <option value="НЕЙРО-ТИТАНЫ" class="bg-slate-900">НЕЙРО-ТИТАНЫ</option>
+              <option value="ДЕТИ ТЬЮРИНГА" class="bg-slate-900">ДЕТИ ТЬЮРИНГА</option>
+              <option value="ГЛУБОКИЙ СЛОЙ" class="bg-slate-900">ГЛУБОКИЙ СЛОЙ</option>
+              <option value="АЛГОРИТМ УСПЕХА" class="bg-slate-900">АЛГОРИТМ УСПЕХА</option>
+              <option value="КВАНТ ИИ" class="bg-slate-900">КВАНТ ИИ</option>
+            </select>
+            <div class="flex items-center gap-1 mt-1">
+              <button onclick="addScore(2, -1)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-red-500/30 text-slate-300 transition">-1</button>
+              <button onclick="addScore(2, 1)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-emerald-500/30 text-slate-300 transition">+1</button>
+              <button onclick="addScore(2, 4)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-blue-500/30 text-blue-200 transition">+4</button>
+              <button onclick="addScore(2, 5)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-indigo-500/30 text-indigo-200 transition">+5</button>
+              <button onclick="addScore(2, 7)" class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-purple-500/30 text-purple-200 transition">+7</button>
+            </div>
+          </div>
+          <div id="score2" class="font-mono text-3xl font-bold text-white tabular-nums min-w-[3ch] text-right">0</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- НАВИГАЦИЯ ПО ЭТАПАМ -->
+    <nav class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-2">
+        <button onclick="switchTab('game1')" id="tab-game1" class="tab-active px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+          <i data-lucide="grid" class="w-4 h-4"></i> Игра 1: Блиц (20)
+        </button>
+        <button onclick="switchTab('game2')" id="tab-game2" class="glass px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:text-white transition flex items-center gap-2">
+          <i data-lucide="swords" class="w-4 h-4"></i> Игра 2: Дуэль глав (10)
+        </button>
+        <button onclick="switchTab('game3')" id="tab-game3" class="glass px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:text-white transition flex items-center gap-2">
+          <i data-lucide="flame" class="w-4 h-4"></i> Игра 3: Перекрёстный огонь
+        </button>
+        <button onclick="switchTab('final')" id="tab-final" class="glass px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:text-white transition flex items-center gap-2">
+          <i data-lucide="trophy" class="w-4 h-4"></i> Итоги и кроссворд (баллы)
+        </button>
+      </div>
+
+      <!-- СБРОС -->
+      <button onclick="resetAll()" class="text-xs text-slate-400 hover:text-red-400 transition flex items-center gap-1.5 px-3 py-2 rounded-lg glass">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Сбросить игру
+      </button>
+    </nav>
+
+    <!-- ИГРА 1: КОМАНДНЫЙ БЛИЦ (20 ВОПРОСОВ) -->
+    <section id="panel-game1" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
+        <span>Правила: 10 раундов (по 5 ходов). Верно <b class="text-emerald-400">+4</b> • Неверно <b class="text-slate-300">0</b> • Молчание <b class="text-red-400">-4</b> • Таймер <b class="text-blue-300">25 сек</b></span>
+        <span id="g1Progress">Открыто: 0 / 20</span>
+      </div>
+      <div id="gridGame1" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
+    </section>
+
+    <!-- ИГРА 2: ДУЭЛЬ ГЛАВ (10 ВОПРОСОВ) -->
+    <section id="panel-game2" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
+        <span>Правила: Отвечают только капитаны (подсказывать запрещено). Верно <b class="text-emerald-400">+7</b> • Неверно <b class="text-slate-300">0</b> • Молчание <b class="text-red-400">-7</b></span>
+        <span id="g2Progress">Открыто: 0 / 10</span>
+      </div>
+      <div id="gridGame2" class="grid grid-cols-2 sm:grid-cols-5 gap-3.5"></div>
+    </section>
+
+    <!-- ИГРА 3: ПЕРЕКРЁСТНЫЙ ОГОНЬ -->
+    <section id="panel-game3" class="hidden">
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-6 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+              <i data-lucide="timer" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold">Таймер подготовки вопросов</h2>
+              <p class="text-xs text-slate-400">Команды придумывают по 3 каверзных вопроса соперникам</p>
+            </div>
+          </div>
+          <div id="prepTimerDisplay" class="font-mono text-6xl font-bold text-center py-6 bg-slate-900/60 rounded-xl border border-slate-800">03:00</div>
+          <div class="flex gap-2 justify-center">
+            <button onclick="startPrepTimer()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">Старт / Пауза</button>
+            <button onclick="resetPrepTimer(180)" class="px-4 py-2.5 rounded-xl glass hover:bg-slate-800 text-sm font-medium transition">3 мин</button>
+            <button onclick="resetPrepTimer(600)" class="px-4 py-2.5 rounded-xl glass hover:bg-slate-800 text-sm font-medium transition">10 мин</button>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-6 space-y-5">
+          <div>
+            <h2 class="text-lg font-bold">Начисление баллов (+5 за ответ)</h2>
+            <p class="text-xs text-slate-400 mt-1">Всего 6 вопросов — по 3 от каждой команды. Если вопрос некорректный — не засчитывается.</p>
+          </div>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between p-4 rounded-xl bg-slate-900/60 border border-blue-500/20">
+              <span class="font-bold text-blue-300 label-team1">НЕЙРО-ТИТАНЫ</span>
+              <button onclick="addScore(1, 5)" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">+5 баллов</button>
+            </div>
+            <div class="flex items-center justify-between p-4 rounded-xl bg-slate-900/60 border border-rose-500/20">
+              <span class="font-bold text-rose-300 label-team2">КИБЕР-РАЗУМ</span>
+              <button onclick="addScore(2, 5)" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">+5 баллов</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ИТОГИ И ВВОД БАЛЛОВ ЗА РАСПЕЧАТАННЫЙ КРОССВОРД -->
+    <section id="panel-final" class="hidden">
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-6 space-y-5">
+          <div>
+            <h2 class="text-lg font-bold">Баллы за печатный кроссворд</h2>
+            <p class="text-xs text-slate-400 mt-1">1 правильно вписанная буква = 1 балл. Введите количество букв и нажмите «Добавить».</p>
+          </div>
+
+          <div class="space-y-3">
+            <div class="flex items-center gap-3 bg-slate-900/60 p-3.5 rounded-xl border border-blue-500/20">
+              <span class="font-bold text-blue-300 label-team1 flex-1 truncate">НЕЙРО-ТИТАНЫ</span>
+              <input id="cwInput1" type="number" min="0" max="60" placeholder="букв" class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-center font-mono text-white outline-none focus:border-blue-500">
+              <button onclick="addCrosswordPoints(1)" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition">Добавить</button>
+            </div>
+
+            <div class="flex items-center gap-3 bg-slate-900/60 p-3.5 rounded-xl border border-rose-500/20">
+              <span class="font-bold text-rose-300 label-team2 flex-1 truncate">КИБЕР-РАЗУМ</span>
+              <input id="cwInput2" type="number" min="0" max="60" placeholder="букв" class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-center font-mono text-white outline-none focus:border-rose-500">
+              <button onclick="addCrosswordPoints(2)" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition">Добавить</button>
+            </div>
+          </div>
+
+          <div class="text-xs text-slate-400 bg-slate-900/40 p-3.5 rounded-xl border border-slate-800 space-y-1">
+            <p><b class="text-slate-200">Ключ (Вариант 1 — 41 буква):</b> Тьюринг, Нейрон, Датасет, Правило, Обучение, Модель.</p>
+            <p><b class="text-slate-200">Ключ (Вариант 2 — 35 букв):</b> Эксперт, Сеть, Синтез, Тест, Токен, Интеллект.</p>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-6 flex flex-col items-center justify-center text-center space-y-4">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
+            <i data-lucide="trophy" class="w-8 h-8 text-slate-950"></i>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-widest text-slate-400">Текущий лидер</p>
+            <h3 id="winnerName" class="text-2xl md:text-3xl font-extrabold text-amber-300 mt-1">Ничья</h3>
+          </div>
+          <div class="font-mono text-4xl font-bold tracking-wider">
+            <span id="finalScore1" class="text-blue-400">0</span>
+            <span class="text-slate-600 mx-2">:</span>
+            <span id="finalScore2" class="text-rose-400">0</span>
+          </div>
+          <button onclick="updateWinner()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold transition">Обновить итог</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО ВОПРОСА -->
+  <div id="questionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div class="glass rounded-3xl max-w-3xl w-full p-6 md:p-8 space-y-6 shadow-2xl border border-slate-700/60">
+      <div class="flex items-start justify-between gap-4">
+        <div class="space-y-1">
+          <span id="modalBadge" class="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300">Тема</span>
+          <h3 id="modalTitle" class="text-xl font-bold text-white">Вопрос №1</h3>
+        </div>
+        <button onclick="closeModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- ТАЙМЕР 25 СЕКУНД -->
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900/80 border border-slate-800 rounded-2xl px-5 py-3">
+        <div class="flex items-center gap-3">
+          <span class="text-xs uppercase tracking-wider text-slate-400">Таймер</span>
+          <span id="modalTimer" class="font-mono text-4xl font-bold text-emerald-400 tabular-nums">25</span>
+          <span class="text-xs text-slate-500">сек</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="toggleModalTimer()" id="timerToggleBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition">Старт</button>
+          <button onclick="resetModalTimer(25)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">25 с</button>
+          <button onclick="resetModalTimer(40)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">40 с</button>
+        </div>
+      </div>
+
+      <!-- ТЕКСТ ВОПРОСА -->
+      <div class="text-xl md:text-2xl font-semibold leading-relaxed text-slate-100 py-2" id="modalQuestion">
+        Текст вопроса
+      </div>
+
+      <!-- ОТВЕТ -->
+      <div class="space-y-3">
+        <button onclick="toggleAnswer()" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1.5 transition">
+          <i data-lucide="eye" class="w-4 h-4"></i> Показать / скрыть эталонный ответ
+        </button>
+        <div id="modalAnswerBox" class="hidden p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-base leading-relaxed">
+          Ответ
+        </div>
+      </div>
+
+      <!-- КНОПКИ ОЦЕНКИ -->
+      <div class="grid sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+        <div class="bg-slate-900/60 p-3 rounded-2xl border border-blue-500/20 space-y-2">
+          <div class="text-xs font-bold text-blue-300 truncate label-team1">НЕЙРО-ТИТАНЫ</div>
+          <div class="flex gap-2">
+            <button onclick="scoreCurrent(1, 'plus')" id="btnT1Plus" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">+4</button>
+            <button onclick="scoreCurrent(1, 'zero')" class="flex-1 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition">0</button>
+            <button onclick="scoreCurrent(1, 'minus')" id="btnT1Minus" class="flex-1 py-2 rounded-xl bg-red-600/80 hover:bg-red-500 text-white font-bold text-sm transition">-4</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/60 p-3 rounded-2xl border border-rose-500/20 space-y-2">
+          <div class="text-xs font-bold text-rose-300 truncate label-team2">КИБЕР-РАЗУМ</div>
+          <div class="flex gap-2">
+            <button onclick="scoreCurrent(2, 'plus')" id="btnT2Plus" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">+4</button>
+            <button onclick="scoreCurrent(2, 'zero')" class="flex-1 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition">0</button>
+            <button onclick="scoreCurrent(2, 'minus')" id="btnT2Minus" class="flex-1 py-2 rounded-xl bg-red-600/80 hover:bg-red-500 text-white font-bold text-sm transition">-4</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const game1Questions = [
+      { id: 1, topic: "История ИИ", q: "Кто из ученых придумал знаменитый тест для проверки того, умеет ли машина мыслить как человек, и как он называется?", a: "Алан Тьюринг (1950 г.), тест Тьюринга. Человек общается в чате с машиной и человеком; если он не отличит машину — она прошла тест." },
+      { id: 2, topic: "История ИИ", q: "В каком десятилетии появился сам термин «искусственный интеллект»?", a: "В 1950-х годах (в 1956 году на Дартмутском семинаре, предложил Джон Маккарти)." },
+      { id: 3, topic: "История ИИ", q: "Что такое «зима искусственного интеллекта» простыми словами?", a: "Периоды (1970-е и конец 1980-х), когда интерес и финансирование ИИ резко падали из-за несоответствия слабых компьютеров завышенным ожиданиям." },
+      { id: 4, topic: "История ИИ", q: "Какой известный шахматист проиграл суперкомпьютеру Deep Blue в 1997 году?", a: "Чемпион мира по шахматам Гарри Каспаров." },
+      { id: 5, topic: "История ИИ", q: "Почему именно в последние 10–15 лет произошел резкий скачок в развитии нейросетей (назовите две причины)?", a: "Появление мощных видеокарт (GPU) для вычислений и накопление огромного объема данных в интернете (Big Data)." },
+      { id: 6, topic: "Экспертные системы", q: "Что такое экспертная система и зачем она нужна (приведите пример)?", a: "Программа, заменяющая живого специалиста в узкой области (например, помогающая врачу поставить диагноз по симптомам)." },
+      { id: 7, topic: "Экспертные системы", q: "Откуда экспертная система берет информацию для принятия решений?", a: "Знания вручную загружают инженеры по знаниям, опрашивая лучших живых профессионалов в этой области." },
+      { id: 8, topic: "Экспертные системы", q: "В виде каких простых логических конструкций чаще всего записываются знания в таких системах?", a: "В виде правил «ЕСЛИ [условие], ТО [действие или вывод]»." },
+      { id: 9, topic: "Экспертные системы", q: "Почему экспертная система не может сама научиться чему-то новому без помощи человека?", a: "Она работает строго по жестким инструкциям, заложенным людьми, и не имеет алгоритмов поиска новых закономерностей." },
+      { id: 10, topic: "Экспертные системы", q: "В чем главное отличие экспертной системы от обычного калькулятора или поисковика?", a: "Она имитирует процесс рассуждения и способна объяснить пользователю, как именно она пришла к своему выводу." },
+      { id: 11, topic: "Машинное обучение", q: "Чем машинное обучение отличается от обычного программирования?", a: "В обычном программировании правила пишет человек, а в МО алгоритм сам выводит правила, анализируя тысячи примеров." },
+      { id: 12, topic: "Машинное обучение", q: "Что такое «обучающая выборка» (датасет) и почему качество данных так важно?", a: "Набор примеров для тренировки ИИ; на плохих или ошибочных данных модель научится неправильным выводам («мусор на входе — мусор на выходе»)." },
+      { id: 13, topic: "Машинное обучение", q: "Как работает «обучение с учителем»?", a: "Тренировка на данных с готовыми правильными ответами (разметкой), например, фото с ярлыками «кот» и «собака»." },
+      { id: 14, topic: "Машинное обучение", q: "Что такое «обучение без учителя»?", a: "Поиск скрытых закономерностей без подсказок, когда алгоритм сам разбивает объекты на похожие группы." },
+      { id: 15, topic: "Машинное обучение", q: "Что происходит с моделью при «переобучении»?", a: "Эффект «зубрежки»: модель идеально запоминает тренировочные примеры со всеми случайностями, но ошибается на новых данных." },
+      { id: 16, topic: "Нейронные сети", q: "Строение какого человеческого органа вдохновило ученых на создание нейронных сетей?", a: "Строение человеческого мозга (сеть нервных клеток — нейронов)." },
+      { id: 17, topic: "Нейронные сети", q: "Из каких трех основных типов слоев состоит простая нейросеть?", a: "Входной слой (принимает данные), скрытые слои (ищут закономерности) и выходной слой (выдает ответ)." },
+      { id: 18, topic: "Нейронные сети", q: "Что такое «вес» связи между нейронами и как он меняется во время обучения?", a: "Число, определяющее важность сигнала; при обучении сеть меняет веса, усиливая правильные связи и ослабляя ошибочные." },
+      { id: 19, topic: "Нейронные сети", q: "Для каких задач нейросети подходят лучше всего сегодня (назовите 3 примера)?", a: "Распознавание изображений и лиц, перевод и генерация текстов, распознавание речи, рекомендации контента." },
+      { id: 20, topic: "Нейронные сети", q: "Что такое «генеративный ИИ» и что он умеет делать?", a: "Нейросети (ChatGPT, Midjourney), которые не просто анализируют готовое, а создают новый контент с нуля: тексты, код, фото, видео." }
+    ];
+
+    const game2Questions = [
+      { id: 1, topic: "Дуэль глав", q: "В чем заключается парадокс Моравека, обнаруженный в ходе развития ИИ?", a: "То, что легко дается человеку интуитивно (ходить, узнавать лица), требует от компьютера колоссальных ресурсов, а сложные для людей задачи (шахматы, математика) даются машинам легко." },
+      { id: 2, topic: "Дуэль глав", q: "Как в экспертных системах решается проблема противоречивых или неполных данных без нейросетей?", a: "Используются коэффициенты уверенности или нечеткая логика (fuzzy logic), где истинность факта оценивается числом от 0 до 1, а не просто «да/нет»." },
+      { id: 3, topic: "Дуэль глав", q: "Что такое «проклятие размерности» в машинном обучении и к чему оно приводит?", a: "При росте числа признаков объем пространства данных растет экспоненциально, примеры становятся разреженными, и модель теряет точность." },
+      { id: 4, topic: "Дуэль глав", q: "В чем суть проблемы затухающего градиента при обучении глубоких нейросетей?", a: "При обратном распространении ошибки сигнал коррекции весов умножается на малые числа и к первым слоям уменьшается почти до нуля — они перестают обучаться." },
+      { id: 5, topic: "Дуэль глав", q: "Какую главную проблему рекуррентных сетей (RNN) решил механизм внимания (Self-Attention) в Трансформерах?", a: "Позволил обрабатывать все слова параллельно и связывать слова на любом расстоянии, убрав эффект «забывания» начала длинного текста." },
+      { id: 6, topic: "Дуэль глав", q: "В чем суть мысленного эксперимента «Китайская комната» Джона Сёрла?", a: "Человек в комнате переводит иероглифы по инструкции, не понимая смысла; это доказывает, что машина может имитировать разум, не обладая настоящим сознанием." },
+      { id: 7, topic: "Дуэль глав", q: "Что такое комбинаторный взрыв в классических системах ИИ и экспертных системах?", a: "Резкий, экспоненциальный рост числа возможных вариантов при добавлении новых правил, из-за которого перебор решений занимает миллионы лет." },
+      { id: 8, topic: "Дуэль глав", q: "В чем заключается компромисс смещения и дисперсии (Bias-Variance Tradeoff)?", a: "Баланс ошибок: слишком простая модель недообучается (высокое смещение), а слишком сложная переобучается и запоминает шум (высокая дисперсия)." },
+      { id: 9, topic: "Дуэль глав", q: "Зачем в глубоких нейросетях (например, ResNet) используют остаточные связи (Skip Connections)?", a: "Они передают сигнал напрямую через несколько слоев в обход вычислений, спасая сеть от затухания градиента." },
+      { id: 10, topic: "Дуэль глав", q: "Что такое нейро-символический ИИ (Neuro-Symbolic AI) и какие два подхода он объединяет?", a: "Гибридный подход, соединяющий нейросети (распознавание образов) и классические экспертные системы (строгую логику и объяснимость)." }
+    ];
+
+    let scores = { 1: 0, 2: 0 };
+    let usedG1 = new Set();
+    let usedG2 = new Set();
+    let currentModal = { game: 1, id: 1, points: 4 };
+
+    let modalTime = 25;
+    let modalInterval = null;
+    let modalRunning = false;
+
+    let prepTime = 180;
+    let prepInterval = null;
+    let prepRunning = false;
+
+    const topicColors = {
+      "История ИИ": "border-amber-500/35 hover:border-amber-400 text-amber-300",
+      "Экспертные системы": "border-emerald-500/35 hover:border-emerald-400 text-emerald-300",
+      "Машинное обучение": "border-blue-500/35 hover:border-blue-400 text-blue-300",
+      "Нейронные сети": "border-purple-500/35 hover:border-purple-400 text-purple-300",
+      "Дуэль глав": "border-rose-500/40 hover:border-rose-400 text-rose-300"
+    };
+
+    function renderGrids() {
+      const g1 = document.getElementById('gridGame1');
+      g1.innerHTML = game1Questions.map(item => `
+        <button onclick="openQuestion(1, ${item.id})" class="glass rounded-2xl p-5 flex flex-col items-center justify-center gap-1.5 border transition hover:-translate-y-0.5 ${topicColors[item.topic]} ${usedG1.has(item.id) ? 'btn-used' : ''}">
+          <span class="font-mono text-3xl font-extrabold text-white">${item.id}</span>
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-center opacity-90">${item.topic}</span>
+        </button>
+      `).join('');
+      document.getElementById('g1Progress').textContent = `Открыто: ${usedG1.size} / 20`;
+
+      const g2 = document.getElementById('gridGame2');
+      g2.innerHTML = game2Questions.map(item => `
+        <button onclick="openQuestion(2, ${item.id})" class="glass rounded-2xl p-6 flex flex-col items-center justify-center gap-2 border transition hover:-translate-y-0.5 ${topicColors[item.topic]} ${usedG2.has(item.id) ? 'btn-used' : ''}">
+          <span class="font-mono text-4xl font-extrabold text-white">${item.id}</span>
+          <span class="text-xs font-semibold uppercase tracking-wider">+7 / 0 / -7</span>
+        </button>
+      `).join('');
+      document.getElementById('g2Progress').textContent = `Открыто: ${usedG2.size} / 10`;
+    }
+
+    function switchTab(tab) {
+      ['game1', 'game2', 'game3', 'final'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('glass', 'text-slate-300');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('glass', 'text-slate-300');
+        }
+      });
+      if (tab === 'final') updateWinner();
+    }
+
+    function syncTeamNames() {
+      const t1 = document.getElementById('team1Select').value;
+      const t2 = document.getElementById('team2Select').value;
+      document.querySelectorAll('.label-team1').forEach(el => el.textContent = t1);
+      document.querySelectorAll('.label-team2').forEach(el => el.textContent = t2);
+      updateWinner();
+    }
+
+    function addScore(team, delta) {
+      scores[team] += delta;
+      document.getElementById(`score${team}`).textContent = scores[team];
+      updateWinner();
+    }
+
+    function addCrosswordPoints(team) {
+      const input = document.getElementById(`cwInput${team}`);
+      const val = parseInt(input.value, 10);
+      if (!isNaN(val) && val > 0) {
+        addScore(team, val);
+        input.value = '';
+      }
+    }
+
+    function updateWinner() {
+      document.getElementById('finalScore1').textContent = scores[1];
+      document.getElementById('finalScore2').textContent = scores[2];
+      const t1 = document.getElementById('team1Select').value;
+      const t2 = document.getElementById('team2Select').value;
+      const w = document.getElementById('winnerName');
+      if (scores[1] > scores[2]) w.textContent = t1;
+      else if (scores[2] > scores[1]) w.textContent = t2;
+      else w.textContent = "Ничья";
+    }
+
+    function openQuestion(game, id) {
+      const list = game === 1 ? game1Questions : game2Questions;
+      const item = list.find(x => x.id === id);
+      const pts = game === 1 ? 4 : 7;
+      currentModal = { game, id, points: pts };
+
+      document.getElementById('modalBadge').textContent = item.topic;
+      document.getElementById('modalTitle').textContent = `${game === 1 ? 'Игра №1 — Блиц' : 'Игра №2 — Дуэль глав'} • Вопрос №${item.id}`;
+      document.getElementById('modalQuestion').textContent = item.q;
+      document.getElementById('modalAnswerBox').textContent = item.a;
+      document.getElementById('modalAnswerBox').classList.add('hidden');
+
+      document.getElementById('btnT1Plus').textContent = `+${pts}`;
+      document.getElementById('btnT1Minus').textContent = `-${pts}`;
+      document.getElementById('btnT2Plus').textContent = `+${pts}`;
+      document.getElementById('btnT2Minus').textContent = `-${pts}`;
+
+      resetModalTimer(25);
+      document.getElementById('questionModal').classList.remove('hidden');
+      document.getElementById('questionModal').classList.add('flex');
+    }
+
+    function closeModal() {
+      stopModalTimer();
+      document.getElementById('questionModal').classList.add('hidden');
+      document.getElementById('questionModal').classList.remove('flex');
+    }
+
+    function toggleAnswer() {
+      document.getElementById('modalAnswerBox').classList.toggle('hidden');
+    }
+
+    function scoreCurrent(team, type) {
+      if (type === 'plus') addScore(team, currentModal.points);
+      if (type === 'minus') addScore(team, -currentModal.points);
+      if (currentModal.game === 1) usedG1.add(currentModal.id);
+      else usedG2.add(currentModal.id);
+      renderGrids();
+      closeModal();
+    }
+
+    function resetModalTimer(sec) {
+      stopModalTimer();
+      modalTime = sec;
+      const el = document.getElementById('modalTimer');
+      el.textContent = modalTime;
+      el.className = 'font-mono text-4xl font-bold text-emerald-400 tabular-nums';
+      document.getElementById('timerToggleBtn').textContent = 'Старт';
+    }
+
+    function stopModalTimer() {
+      clearInterval(modalInterval);
+      modalRunning = false;
+    }
+
+    function toggleModalTimer() {
+      const btn = document.getElementById('timerToggleBtn');
+      const el = document.getElementById('modalTimer');
+      if (modalRunning) {
+        stopModalTimer();
+        btn.textContent = 'Продолжить';
+      } else {
+        modalRunning = true;
+        btn.textContent = 'Пауза';
+        modalInterval = setInterval(() => {
+          if (modalTime > 0) {
+            modalTime--;
+            el.textContent = modalTime;
+            if (modalTime <= 5) el.className = 'font-mono text-4xl font-bold text-red-400 tabular-nums animate-pulse';
+            else if (modalTime <= 10) el.className = 'font-mono text-4xl font-bold text-amber-400 tabular-nums';
+          } else {
+            stopModalTimer();
+            btn.textContent = 'Время вышло';
+          }
+        }, 1000);
+      }
+    }
+
+    function formatTime(s) {
+      const m = Math.floor(s / 60).toString().padStart(2, '0');
+      const sec = (s % 60).toString().padStart(2, '0');
+      return `${m}:${sec}`;
+    }
+
+    function resetPrepTimer(sec) {
+      clearInterval(prepInterval);
+      prepRunning = false;
+      prepTime = sec;
+      document.getElementById('prepTimerDisplay').textContent = formatTime(prepTime);
+    }
+
+    function startPrepTimer() {
+      if (prepRunning) {
+        clearInterval(prepInterval);
+        prepRunning = false;
+      } else {
+        prepRunning = true;
+        prepInterval = setInterval(() => {
+          if (prepTime > 0) {
+            prepTime--;
+            document.getElementById('prepTimerDisplay').textContent = formatTime(prepTime);
+          } else {
+            clearInterval(prepInterval);
+            prepRunning = false;
+          }
+        }, 1000);
+      }
+    }
+
+    function resetAll() {
+      if (!confirm('Сбросить все баллы и открытые вопросы?')) return;
+      scores = { 1: 0, 2: 0 };
+      usedG1.clear();
+      usedG2.clear();
+      document.getElementById('score1').textContent = '0';
+      document.getElementById('score2').textContent = '0';
+      renderGrids();
+      updateWinner();
+    }
+
+    renderGrids();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
